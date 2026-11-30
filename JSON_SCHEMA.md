@@ -2,7 +2,7 @@
 
 ## Schema version 2
 
-Introduced in Nodance Validator Toolkit v0.2.0-dev.
+Schema v2 is the checker report format for Nodance Validator Toolkit v0.2.0.
 
 Schema version 2 extends the original infrastructure report with structured metrics and configurable thresholds for machine-readable infrastructure comparison.
 
@@ -87,18 +87,16 @@ WARN takes precedence over UNKNOWN when determining the overall report status.
 
 Existing report fields are retained from v0.1.0.
 
-Consumers should inspect schema_version before processing structured metrics. Reports from v0.1.0 do not contain a schema_version field.
+Consumers should inspect `schema_version` before processing structured
+metrics. Reports from v0.1.0 lack the version field and the per-check
+`metrics` and `thresholds` objects. Collect new snapshots with the v0.2.0
+checker for use with the comparator. The comparator rejects v0.1.0 reports
+with `UNSUPPORTED_SCHEMA_VERSION`.
 
 ## Validation
 
-Development validation performed on November 27, 2026.
-
-* GitHub Actions: three successful Python matrix jobs.
-* Python versions: 3.8, 3.10 and 3.12.
-* Manual environment: Ubuntu 22.04.5 LTS.
-* Structured metrics verified.
-* Configurable thresholds verified.
-* Expected warning status verified.
+See [Testing and validation](TESTING.md) for the v0.2.0 acceptance results
+and the historical v0.1.0 validation.
 
 ## Privacy and limitations
 
@@ -110,6 +108,7 @@ Chain labels do not indicate blockchain-specific validation.
 
 This schema does not certify validator readiness or safe failover.
 
-## Next milestone
+## Snapshot comparison
 
-Implement an offline primary and backup infrastructure report comparison tool.
+`nodance_compare.py` compares two saved schema v2 snapshots offline. Its
+output uses the separate [Comparison Schema v1](COMPARISON_SCHEMA.md).

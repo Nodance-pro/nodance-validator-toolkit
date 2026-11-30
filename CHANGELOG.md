@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-dev — unreleased
+## 0.2.0
 
 - Add offline primary/backup, before/after and historical comparison of JSON schema v2 reports.
 - Report per-check status transitions, numeric differences, threshold-policy results and freshness diagnostics with Comparison Schema v1.
