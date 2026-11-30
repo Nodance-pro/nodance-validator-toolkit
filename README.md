@@ -5,9 +5,29 @@
 
 Open-source, local-first infrastructure diagnostics for blockchain validator operators.
 
-## v0.1.0 — Linux infrastructure checker
+## Installation
 
-This initial release inventories logical CPUs and memory, checks free space on a selected filesystem, queries system time synchronization and optionally inspects one systemd unit. It runs on Linux with Python 3.8+ and requires no third-party Python packages or root access. Some systemd queries may be unavailable depending on the host.
+The v0.2.0 checker and offline comparator use the Python standard library.
+The checker runs on Linux without root access. The comparator reads saved
+reports and does not require Linux or systemd. The test matrix covers Python
+3.8, 3.10, and 3.12. Some systemd queries may be unavailable depending on the host.
+
+Once the `v0.2.0` tag is available, clone it and run the scripts directly.
+For the release candidate before publication, use `--branch dev/v0.2.0`
+instead.
+
+```sh
+git clone --branch v0.2.0 --single-branch https://github.com/Nodance-pro/nodance-validator-toolkit.git
+cd nodance-validator-toolkit
+python3 nodance_check.py --version
+python3 nodance_compare.py --help
+```
+
+## v0.2.0 — Linux infrastructure checker
+
+The checker inventories logical CPUs and memory, checks free space on a
+selected filesystem, queries local time synchronization, and optionally
+inspects one systemd unit.
 
 ```sh
 python3 nodance_check.py
@@ -15,7 +35,7 @@ python3 nodance_check.py --chain solana --role backup --disk-path / --json
 python3 nodance_check.py --chain monad --role primary
 ```
 
-`--chain` and `--role` are labels only. Blockchain-specific checks, comparison of primary/backup hosts, and emergency notifications are not implemented yet. This release does not certify readiness or authorize failover.
+`--chain` and `--role` are labels only. The offline comparator can compare saved snapshots. Blockchain-specific checks and emergency notifications are outside the current toolkit. This release does not certify readiness or authorize failover.
 
 ### Configurable checks
 
@@ -23,24 +43,97 @@ Use `--disk-path` to select the actual ledger/state filesystem. The default warn
 
 ### Output and exit codes
 
-`--json` emits a structured local report. Statuses: PASS, INFO, SKIP, WARN, UNKNOWN. Overall NO_WARNINGS means no warning or unknown among executed checks, not a healthy validator certification. WARN takes precedence over INCOMPLETE; inspect individual results.
+`--json` emits a structured local report using [JSON Schema v2](JSON_SCHEMA.md).
+Individual checks use `PASS`, `INFO`, `SKIP`, `WARN`, and `UNKNOWN`.
+`NO_WARNINGS` means that the executed checks produced no warnings or unknown
+results. `WARN` takes precedence over `INCOMPLETE`. Inspect individual results.
 
 - 0: no warnings or unknown results
 - 1: at least one warning
 - 2: incomplete check or invalid CLI usage
 
+When the checker runs, codes `1` and `2` can still accompany a valid JSON
+report on stdout. Invalid CLI usage also returns `2` and reports the error
+on stderr without a JSON report.
+
 ### Security and privacy
 
 Read-only checks. No outbound requests, telemetry, remote login, credential collection, key file access, automatic remediation or failover. No hostname, service name, or selected filesystem path is printed. Reports still reveal operational metadata; review before sharing. No secrets should be included in issue reports. This tool has not undergone an independent security audit.
 
-### Roadmap
+## v0.2.0 — offline snapshot comparison
+
+Pass two local [JSON schema v2](JSON_SCHEMA.md) reports to the comparator.
+Use `primary-backup` for different validator roles, `before-after` for a
+maintenance or configuration change, or `over-time` for historical snapshots.
+All modes require the same chain label. The temporal modes also require the
+same role and a strictly later timestamp on the right.
+
+Run these collection commands on the corresponding Linux hosts. Replace
+`validator.service` with the actual unit on each host. Bring the two JSON
+files together before comparing them locally. Use the collection filesystem
+that matters to your installation, for example by supplying `--disk-path`.
+
+```sh
+python3 nodance_check.py --chain solana --role primary --service validator.service --json > primary.json
+python3 nodance_check.py --chain solana --role backup --service validator.service --json > backup.json
+```
+
+For temporal comparisons, collect with the same role and chain label at two
+different times and save the reports under the corresponding names below.
+
+```sh
+python3 nodance_compare.py --mode primary-backup primary.json backup.json
+python3 nodance_compare.py --mode before-after before.json after.json --json
+python3 nodance_compare.py --mode over-time january.json march.json
+python3 nodance_compare.py --mode primary-backup primary.json backup.json \
+  --threshold-policy common --min-ram-gib 16 --min-disk-percent 15 \
+  --expect-left-service active --expect-right-service inactive
+```
+
+The default policy uses each report's configured thresholds and flags
+differences in policy separately from changes in measurements. Common
+thresholds apply the same minimums to the two snapshots. Hardware differences
+alone are informational. Systemd expectations are optional and can be set
+independently on each side.
+
+Numeric minimums are compared at the precision supplied. If an input value
+cannot be preserved in the JSON result, the comparator reports an input
+error. For disk percentages, it uses the possible source byte counts to
+check whether the reported outcome is supported near a threshold. An
+unresolved outcome produces `DISK_THRESHOLD_CONFLICT`. Inspect individual
+diagnostics when the aggregate check status remains unchanged.
+
+The primary/backup mode defaults to snapshots at most 24 hours old and
+at most one hour apart. Historical modes leave age and gap unrestricted by
+default. All modes allow five minutes of clock skew into the future. See
+`--max-age-seconds`, `--max-gap-seconds` and `--future-tolerance-seconds`
+for overrides. This policy is for general infrastructure comparison.
+
+The comparator runs offline with the Python standard library. Its exit codes
+are 0 for no warnings, 1 for warnings, 2 for incomplete comparisons and 3 for
+input errors. See [Comparison Schema v1](COMPARISON_SCHEMA.md) for the output
+contract. Confirm the origin of the reports and which disk and systemd unit
+were measured. The comparison does not establish consensus health, node
+identity, signing safety or failover readiness.
+
+## Upgrading from v0.1.0
+
+The checker retains its CLI arguments and exit-code rules. JSON Schema v2
+adds the top-level `schema_version` field and per-check `metrics` and
+`thresholds` objects while retaining the original fields. Consumers should
+check the schema version and allow the added fields.
+
+The comparator requires JSON Schema v2. Collect new snapshots with the
+v0.2.0 checker before comparing them. An older v0.1.0 report produces
+`UNSUPPORTED_SCHEMA_VERSION` and comparator exit code `3`.
+
+## Future roadmap proposals
 
 - Solana and Monad chain-specific adapters, validated against upstream documentation and actual nodes.
-- Explicit primary/backup comparison, stale-data handling and hard readiness gates.
 - Independent heartbeat observer and opt-in emergency notification channels.
 - Documented incident response and integration tests on real validator infrastructure.
 
-### Development
+## Development
 
 ```sh
 python3 -m unittest discover -s tests -v
