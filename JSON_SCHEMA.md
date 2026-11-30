@@ -1,72 +1,71 @@
-JSON Report Schema
+# JSON Report Schema
 
-Schema version 2
+## Schema version 2
 
 Introduced in Nodance Validator Toolkit v0.2.0-dev.
 
 Schema version 2 extends the original infrastructure report with structured metrics and configurable thresholds for machine-readable infrastructure comparison.
 
-Report fields
+## Report fields
 
-Field	Type	Description
-version	string	Toolkit version
-schema_version	integer	Report schema version
-timestamp_utc	string	UTC report generation timestamp
-chain_label	string	generic, solana or monad
-role	string	primary, backup or standalone
-scope	string	Diagnostic scope
-status	string	Overall report status
-checks	array	Infrastructure check results
+| Field | JSON type | Description |
+| --- | --- | --- |
+| `version` | string | Toolkit version |
+| `schema_version` | integer | Report schema version, currently `2` |
+| `timestamp_utc` | string | Report generation time in ISO 8601 with a UTC offset of `+00:00` |
+| `chain_label` | string | `generic`, `solana` or `monad` |
+| `role` | string | `primary`, `backup` or `standalone` |
+| `scope` | string | Diagnostic scope |
+| `status` | string | Overall report status |
+| `checks` | array | Infrastructure check results |
 
-Check structure
+## Check structure
 
-Each check contains:
+| Field | JSON type | Description |
+| --- | --- | --- |
+| `check` | string | Check identifier |
+| `status` | string | Individual check status |
+| `detail` | string | Human-readable description |
+| `metrics` | object | Structured measurements |
+| `thresholds` | object | Configured minimums |
 
-* check: Check identifier.
-* status: Individual check status.
-* detail: Human-readable description.
-* metrics: Structured measurements.
-* thresholds: Configured requirements.
+## Supported metrics
 
-Supported metrics
+Numeric measurements are finite. One GiB equals 1,073,741,824 bytes. The Linux memory readings labeled `kB` are in KiB and are converted to GiB.
 
-CPU
+| Check | Metric | JSON type | Unit and valid values |
+| --- | --- | --- | --- |
+| `cpu` | `logical_cpus` | integer or null | Logical CPUs, at least 1 when known |
+| `memory` | `total_gib` | number or null | GiB, greater than 0 when known |
+| `memory` | `available_gib` | number or null | GiB, at least 0 and at most the total memory when both values are known |
+| `disk` | `total_gib` | number or null | GiB, greater than 0 when known |
+| `disk` | `free_gib` | number or null | GiB, from 0 through the total size of the selected filesystem |
+| `disk` | `free_percent` | number or null | Percent of total filesystem capacity, from 0 through 100 |
+| `time_sync` | `ntp_synchronized` | boolean or null | `true` for synchronized, `false` for unsynchronized |
+| `service` | `configured` | boolean | `true` when an optional systemd unit was supplied |
+| `service` | `load_state` | string or null | Systemd `LoadState` value, such as `loaded` or `not-found` |
+| `service` | `active_state` | string or null | Systemd `ActiveState` value, such as `active` or `inactive` |
 
-* logical_cpus
+A metric is `null` when its value is unavailable, invalid, or skipped. Zero and `false` are measured values.
 
-Memory
+If one memory measurement is missing or invalid on its own, the other retains its value and the check reports `UNKNOWN`. If available memory exceeds total memory, the check reports `UNKNOWN` and retains the total while setting `available_gib` to `null`.
 
-* total_gib
-* available_gib
+The three disk metrics describe the same filesystem measurement. If the measurement is unavailable, invalid, or inconsistent, the check reports `UNKNOWN` and all three disk metrics are `null`.
 
-Disk
+An unconfigured service has status `SKIP`, `configured: false` and two `null` state metrics.
 
-* total_gib
-* free_gib
-* free_percent
+## Configurable thresholds
 
-Time synchronization
+| Check | Threshold | JSON type | Unit and valid values |
+| --- | --- | --- | --- |
+| `cpu` | `min_logical_cpus` | number or null | Logical CPUs, finite and at least 0 |
+| `memory` | `min_total_gib` | number or null | GiB of total memory, finite and at least 0 |
+| `disk` | `min_free_gib` | number or null | GiB of free space, finite and at least 0 |
+| `disk` | `min_free_percent` | number | Percent free, finite and from 0 through 100, default 15 |
 
-* ntp_synchronized
+A `null` threshold means no minimum was configured for that field. Zero is a configured minimum. The time synchronization and service checks have empty `thresholds` objects.
 
-Systemd service
-
-* configured
-* load_state
-* active_state
-
-Unavailable measurements are represented by null.
-
-Configurable thresholds
-
-* min_logical_cpus
-* min_total_gib
-* min_free_gib
-* min_free_percent
-
-A null threshold indicates that no minimum has been configured.
-
-Check statuses
+## Check statuses
 
 * INFO: Informational measurement.
 * PASS: Configured check passed.
@@ -74,22 +73,23 @@ Check statuses
 * UNKNOWN: Check could not be completed.
 * SKIP: Optional check was not configured.
 
-Overall status and exit codes
+## Overall status and exit codes
 
-Status	Exit code
-NO_WARNINGS	0
-WARN	1
-INCOMPLETE	2
+| Status | Exit code |
+| --- | --- |
+| `NO_WARNINGS` | 0 |
+| `WARN` | 1 |
+| `INCOMPLETE` | 2 |
 
 WARN takes precedence over UNKNOWN when determining the overall report status.
 
-Compatibility
+## Compatibility
 
 Existing report fields are retained from v0.1.0.
 
 Consumers should inspect schema_version before processing structured metrics. Reports from v0.1.0 do not contain a schema_version field.
 
-Validation
+## Validation
 
 Development validation performed on November 27, 2026.
 
@@ -100,7 +100,7 @@ Development validation performed on November 27, 2026.
 * Configurable thresholds verified.
 * Expected warning status verified.
 
-Privacy and limitations
+## Privacy and limitations
 
 Reports do not include private keys, SSH credentials, hostnames, configured filesystem paths or systemd unit names.
 
@@ -110,6 +110,6 @@ Chain labels do not indicate blockchain-specific validation.
 
 This schema does not certify validator readiness or safe failover.
 
-Next milestone
+## Next milestone
 
 Implement an offline primary and backup infrastructure report comparison tool.

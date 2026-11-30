@@ -3,6 +3,7 @@
 """Read-only Linux infrastructure checks. No network requests or telemetry."""
 import argparse
 import json
+import math
 import os
 import platform
 import shutil
@@ -40,7 +41,7 @@ def command(args):
             stderr=subprocess.DEVNULL,
             text=True, timeout=5, check=False)
         return p.returncode, p.stdout.strip()
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError):
         return None, ''
 
 
@@ -62,39 +63,48 @@ def cpu_check(minimum):
 
 def memory_check(minimum):
     limits = {'min_total_gib': minimum}
+    values = {'MemTotal': (None, None), 'MemAvailable': (None, None)}
 
     try:
-        with open('/proc/meminfo', encoding='ascii') as f:
-            values = {
-                line.split(':')[0]: int(line.split()[1])
-                for line in f
-                if line.startswith(('MemTotal:', 'MemAvailable:'))
-            }
+        with open('/proc/meminfo', encoding='ascii', errors='replace') as f:
+            for line in f:
+                name, separator, measurement = line.partition(':')
+                if not separator or name not in values:
+                    continue
 
-        total = values['MemTotal'] / 1048576
-        available = values['MemAvailable'] / 1048576
+                try:
+                    amount, unit = measurement.split()
+                    kib = int(amount)
+                    if unit == 'kB' and kib >= (1 if name == 'MemTotal' else 0):
+                        values[name] = (kib, kib / 1048576)
+                except (ValueError, OverflowError):
+                    continue
+    except OSError:
+        pass
 
-        r = threshold('memory', round(total, 2), minimum, 'GiB total')
+    total_kib, total = values['MemTotal']
+    available_kib, available = values['MemAvailable']
+    metrics = {'total_gib': total, 'available_gib': available}
+    if total is None or available is None:
+        detail = 'Memory statistics unavailable'
+        if total is not None or available is not None:
+            detail = 'Memory statistics incomplete'
+        return result('memory', 'UNKNOWN', detail, metrics, limits)
 
-        if minimum is not None:
-            r['status'] = 'PASS' if total >= minimum else 'WARN'
+    # Compare the original integers so conversion to GiB cannot hide a difference.
+    if available_kib > total_kib:
+        metrics['available_gib'] = None
+        return result('memory', 'UNKNOWN',
+                      'Available memory exceeds total memory', metrics, limits)
 
-        r['detail'] += '; {:.2f} GiB currently available'.format(
-            available)
+    r = threshold('memory', round(total, 2), minimum, 'GiB total')
+    if minimum is not None:
+        r['status'] = 'PASS' if total >= minimum else 'WARN'
 
-        r['metrics'] = {
-            'total_gib': total,
-            'available_gib': available
-        }
-        r['thresholds'] = limits
-        return r
-
-    except (OSError, KeyError, ValueError, IndexError):
-        return result(
-            'memory', 'UNKNOWN',
-            'Memory statistics unavailable',
-            {'total_gib': None, 'available_gib': None},
-            limits)
+    r['detail'] += '; {:.2f} GiB currently available'.format(available)
+    r['metrics'] = metrics
+    r['thresholds'] = limits
+    return r
 
 
 def disk_check(path, minimum, warn_pct):
@@ -106,11 +116,14 @@ def disk_check(path, minimum, warn_pct):
     try:
         d = shutil.disk_usage(path)
 
-        if d.total <= 0:
-            raise ValueError('zero disk size')
+        if not (0 < d.total and 0 <= d.free <= d.total):
+            raise ValueError('invalid disk capacity')
 
+        total = d.total / GIB
         pct = 100 * d.free / d.total
         free = d.free / GIB
+        if not (0 < total < math.inf and 0 <= pct <= 100):
+            raise ValueError('invalid disk measurement')
 
         status = 'WARN' if (
             pct < warn_pct or
@@ -128,13 +141,13 @@ def disk_check(path, minimum, warn_pct):
         return result(
             'disk', status, detail,
             {
-                'total_gib': d.total / GIB,
+                'total_gib': total,
                 'free_gib': free,
                 'free_percent': pct
             },
             limits)
 
-    except (OSError, ValueError):
+    except (OSError, ValueError, OverflowError):
         return result(
             'disk', 'UNKNOWN',
             'Cannot inspect selected filesystem',
@@ -236,7 +249,6 @@ def overall(checks):
 
 
 def nonnegative(value):
-    import math
     n = float(value)
 
     if not math.isfinite(n) or n < 0:
