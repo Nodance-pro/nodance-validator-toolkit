@@ -1,0 +1,106 @@
+name: Linux integration
+
+on:
+  push:
+    branches: [main, 'dev/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regressions:
+    name: Linux integration regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Run controlled Linux integration regressions
+        run: python3 -B -m unittest discover -s tests/integration -v
+
+  primary:
+    name: Capture primary
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    env:
+      SNAPSHOT_ROLE: primary
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps: &capture_steps
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Exercise all hosted scenarios
+        run: python3 -B tests/integration/linux_checks.py hosted "$SNAPSHOT_ROLE" "$RUNNER_TEMP/hosted-evidence.json"
+
+      - name: Validate evidence and write the transport snapshot
+        run: |
+          python3 -B tests/integration/linux_checks.py capture \
+            "$SNAPSHOT_ROLE" "$RUNNER_TEMP/hosted-evidence.json" "$RUNNER_TEMP/nodance-upload"
+
+      - name: Upload validated snapshot
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: linux-snapshot-${{ env.SNAPSHOT_ROLE }}
+          path: ${{ runner.temp }}/nodance-upload/snapshot.json
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  backup:
+    name: Capture backup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SNAPSHOT_ROLE: backup
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps: *capture_steps
+
+  multi-host:
+    name: Compare independent runner snapshots
+    needs: [regressions, primary, backup]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Require all prerequisite jobs
+        env:
+          REGRESSIONS_RESULT: ${{ needs.regressions.result }}
+          PRIMARY_RESULT: ${{ needs.primary.result }}
+          BACKUP_RESULT: ${{ needs.backup.result }}
+        run: |
+          if [ "$REGRESSIONS_RESULT" != success ] || [ "$PRIMARY_RESULT" != success ] ||
+             [ "$BACKUP_RESULT" != success ]; then
+            echo "All prerequisite jobs must succeed. Use Re-run all jobs; partial reruns are unsupported." >&2
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Verify and compare snapshots from exact artifact IDs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIMARY_ARTIFACT_ID: ${{ needs.primary.outputs.artifact_id }}
+          BACKUP_ARTIFACT_ID: ${{ needs.backup.outputs.artifact_id }}
+        run: |
+          if [ -z "$PRIMARY_ARTIFACT_ID" ] || [ -z "$BACKUP_ARTIFACT_ID" ]; then
+            echo "A producer artifact ID is missing. Use Re-run all jobs; partial reruns are unsupported." >&2
+            exit 1
+          fi
+          python3 -B tests/integration/linux_checks.py multi-host "$PRIMARY_ARTIFACT_ID" "$BACKUP_ARTIFACT_ID"

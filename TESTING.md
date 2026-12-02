@@ -1,5 +1,127 @@
 # Testing and validation
 
+## Linux integration CI (TOOLKIT-17)
+
+The existing CI runs standard-library unit and CLI regression tests on Python
+3.8, 3.10 and 3.12. Secret scanning remains a separate workflow.
+[Linux integration](.github/workflows/linux-integration.yml) runs a controlled
+regression suite, two live producer jobs and a comparison job. The producers
+use standard GitHub-hosted Ubuntu 22.04 and 24.04 with the image's Python 3.
+
+Each producer requires systemd as PID 1, D-Bus, a readable NTP flag and
+noninteractive sudo. The hosted profile records observations and the capture
+step independently checks the exact set and contents of those observations
+before producing an upload. For each temporal case it checks the actual
+Comparator mode, effective policy, applied thresholds, input metadata, status,
+exit code and required diagnostics against the expected case. Missing,
+duplicate, skipped, substituted or failed mandatory scenarios block capture.
+The evidence file stays on the runner.
+
+| Scenario | Evidence |
+| --- | --- |
+| Systemd and D-Bus | Hosted queries the system manager over D-Bus and observes `systemctl show` for loaded active, loaded inactive and not-found units. Ubuntu's systemd 249 and 255 distinguish a property reply with `not-found/inactive` from a transport error. Both image builds still need hosted verification. |
+| Unavailable systemd and NTP | The Codex Cloud `unavailable` profile exercises a genuinely unavailable system bus. The hosted profile separately simulates transport failure by setting a private, unreachable D-Bus address for unprivileged child commands. Portable mode simulates missing commands. |
+| NTP yes, no and unknown | Hosted brackets Checker with real `timedatectl` queries and reports the observed state. Controlled regressions exercise all three responses. No test adjusts the clock or NTP configuration. |
+| CPU, RAM and Disk | Cross-check against the CPU count from `sysconf`, RAM from `/proc/meminfo` and filesystem data from `statvfs`. Available RAM must fall between readings taken around Checker, with an additional 16 MiB margin for transient allocations and page reclaim. |
+| Temporary filesystem | Verify the exact point, tmpfs type and `nodev,nosuid,noexec` flags in `/proc/self/mountinfo`. On the 16 MiB tmpfs, allocate one 64 KiB file and verify the corresponding drop in free blocks and the Checker result. |
+| Temporal comparisons | Run actual before/after and over-time snapshots from one runner. Exercise reversed timestamps, a missing disk path, a CPU threshold and a service expectation. Controlled timestamp cases cover stale, future and excessive-gap snapshots with exact diagnostic codes. |
+| Primary/backup | Compare snapshots from two distinct producer jobs. Validate IDs, runtime metadata, timestamps, role, chain and contents before Comparator. A complete `WARN` is possible when a producer observes NTP `no`. Incomplete or invalid comparisons fail. |
+
+Sudo is scoped to the uniquely named runtime unit and its mount. A systemd
+daemon reload picks up the temporary unit file. Cleanup is registered before
+mounting and checks for a mount at that exact point. Cleanup stops the test
+unit, removes its file and unmounts the tmpfs. Errors from cleanup fail the
+job. Exceptions, command timeouts, SIGINT and SIGTERM unwind registered
+cleanup. A kill that bypasses Python cleanup, VM destruction or interruption
+during cleanup itself can prevent cleanup from completing. These operations
+belong only on disposable hosted machines.
+
+### Artifact provenance and privacy
+
+GitHub gives each standard hosted job its own VM. The Ubuntu 22.04 job
+returns the primary artifact ID and Ubuntu 24.04 returns the backup artifact
+ID. The comparison job checks the run's exact artifact roster and the
+current attempt's producer names, runner labels, successful steps and job
+time windows through GitHub's authenticated REST API. It fetches the two
+archives by ID and verifies their API digests. Each archive contains one
+`snapshot.json` with run, attempt, job and runner profile metadata and a
+Checker v2 snapshot. The comparison job checks both the metadata and the
+snapshot against the producer context. Hardware values can match on
+independent VM instances. A copy with only its role changed is rejected.
+
+This relies on GitHub job isolation, trusted workflow wiring and the GitHub
+API. The API does not expose a producer-job relation on each artifact record.
+The workflow binds artifact IDs through producer outputs and checks names
+and windows independently. These checks do not provide cryptographic
+attestation of the VM or of a snapshot emitter inside the job.
+
+Only validated transport files are uploaded, with one day of retention.
+Free-text details are replaced with a fixed message. Hostnames, unit names,
+paths, arbitrary fields, environment data and credentials are excluded.
+The job that fetches archives has read-only Actions permission, and the
+diagnostic subprocesses do not receive its GitHub token. Responses are read
+incrementally and limited to 16 KiB for headers, 512 KiB for metadata, and
+32 KiB for an archive. Only one ZIP member named `snapshot.json` is accepted,
+with an unpacked limit of 16 KiB. API errors report a category and, when
+available, the HTTP status. Response bodies and command stderr stay out
+of the log.
+
+Use **Re-run all jobs** when validating a new attempt. Both producers and the
+regression job must belong to that attempt. Partial reruns are unsupported,
+including failed-only reruns that reuse an earlier job. Producers replace
+their role-named artifacts. If earlier artifacts remain visible while GitHub
+updates the listing, the comparison waits briefly for the current IDs. It
+rejects previous-attempt snapshots and requires the exact current pair.
+
+For a temporary HTTP or transport error, or while expected job or artifact
+metadata becomes visible, the comparison attempts the affected operation
+up to three times. It waits 0.25 seconds and then 0.75 seconds, or longer
+when instructed by GitHub and the wait fits the overall budget. Requests
+have a 12-second limit and the full exchange has a 60-second limit.
+Authorization failures and violations of provenance, expected artifact IDs,
+archive size, SHA-256 or snapshot integrity fail immediately.
+
+### Reproduce from the repository root
+
+```bash
+test -f .github/workflows/linux-integration.yml
+test -f tests/integration/linux_checks.py
+test -f tests/integration/transport.py
+test -f tests/integration/test_hardening.py
+python3 -B -m unittest discover -s tests -v
+python3 -B -m unittest discover -s tests/integration -v
+python3 -B tests/integration/linux_checks.py portable
+actionlint
+```
+
+On Codex Cloud with an unavailable system bus, also run:
+
+```bash
+python3 -B tests/integration/linux_checks.py unavailable
+```
+
+The hosted profile and artifact comparison are executed by the workflow
+with GitHub job context. The regression suite uses temporary data and mocked
+privileged operations and API responses. The hosted systemd, tmpfs and
+artifact exchange require an actual run of both GitHub-hosted jobs. No
+scenario tests validators, consensus or failover.
+
+To check staged, unstaged and untracked files without changing the index:
+
+```bash
+(
+  set -euo pipefail
+  git diff --cached --check
+  git diff --check
+  scratch=$(mktemp -d)
+  trap 'rm -rf "$scratch"' EXIT
+  export GIT_INDEX_FILE="$scratch/index"
+  git read-tree HEAD
+  git -c core.hooksPath=/dev/null add --intent-to-add -- .
+  git diff --check
+)
+```
+
 ## v0.2.0 release candidate
 
 Release acceptance was run from a clean Linux checkout of the post-merge
