@@ -1,0 +1,68 @@
+{
+  "version": "0.2.0",
+  "schema_version": 2,
+  "timestamp_utc": "2026-01-01T00:00:00+00:00",
+  "chain_label": "generic",
+  "role": "primary",
+  "scope": "local Linux checks only",
+  "status": "NO_WARNINGS",
+  "checks": [
+    {
+      "check": "cpu",
+      "status": "INFO",
+      "detail": "8 logical CPUs",
+      "metrics": {
+        "logical_cpus": 8
+      },
+      "thresholds": {
+        "min_logical_cpus": null
+      }
+    },
+    {
+      "check": "memory",
+      "status": "INFO",
+      "detail": "16.0 GiB total; 8.00 GiB currently available",
+      "metrics": {
+        "total_gib": 16.0,
+        "available_gib": 8.0
+      },
+      "thresholds": {
+        "min_total_gib": null
+      }
+    },
+    {
+      "check": "disk",
+      "status": "PASS",
+      "detail": "40.00 GiB free (40.0%); configured minimum 0.0%",
+      "metrics": {
+        "total_gib": 100.0,
+        "free_gib": 40.0,
+        "free_percent": 40.0
+      },
+      "thresholds": {
+        "min_free_gib": null,
+        "min_free_percent": 0.0
+      }
+    },
+    {
+      "check": "time_sync",
+      "status": "PASS",
+      "detail": "System reports NTP synchronized: yes",
+      "metrics": {
+        "ntp_synchronized": true
+      },
+      "thresholds": {}
+    },
+    {
+      "check": "service",
+      "status": "SKIP",
+      "detail": "No systemd unit configured",
+      "metrics": {
+        "configured": false,
+        "load_state": null,
+        "active_state": null
+      },
+      "thresholds": {}
+    }
+  ]
+}

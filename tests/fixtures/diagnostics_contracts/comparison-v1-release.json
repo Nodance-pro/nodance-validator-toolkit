@@ -1,0 +1,243 @@
+{
+  "comparison_schema_version": 1,
+  "mode": "primary-backup",
+  "status": "NO_WARNINGS",
+  "exit_code": 0,
+  "inputs": {
+    "left": {
+      "schema_version": 2,
+      "timestamp_utc": "2026-01-01T00:00:00+00:00",
+      "role": "primary",
+      "chain_label": "generic",
+      "status": "NO_WARNINGS"
+    },
+    "right": {
+      "schema_version": 2,
+      "timestamp_utc": "2026-01-01T00:00:01+00:00",
+      "role": "backup",
+      "chain_label": "generic",
+      "status": "NO_WARNINGS"
+    }
+  },
+  "policy": {
+    "mode": "primary-backup",
+    "threshold_policy": "reported",
+    "max_age_seconds": 86400,
+    "max_gap_seconds": 3600,
+    "future_tolerance_seconds": 300,
+    "common_minimums": {},
+    "expected_service": {
+      "left": null,
+      "right": null
+    }
+  },
+  "checks": [
+    {
+      "check": "cpu",
+      "source_status": {
+        "left": "INFO",
+        "right": "INFO"
+      },
+      "policy_status": {
+        "left": "INFO",
+        "right": "INFO"
+      },
+      "classification": "UNCHANGED",
+      "reported_thresholds": {
+        "left": {
+          "min_logical_cpus": null
+        },
+        "right": {
+          "min_logical_cpus": null
+        }
+      },
+      "applied_thresholds": {
+        "left": {
+          "min_logical_cpus": null
+        },
+        "right": {
+          "min_logical_cpus": null
+        }
+      },
+      "metrics": {
+        "logical_cpus": {
+          "left": 8,
+          "right": 8,
+          "absolute_delta": 0,
+          "relative_delta_percent": 0.0,
+          "delta_reason": null,
+          "delta_unit": "count"
+        }
+      }
+    },
+    {
+      "check": "memory",
+      "source_status": {
+        "left": "INFO",
+        "right": "INFO"
+      },
+      "policy_status": {
+        "left": "INFO",
+        "right": "INFO"
+      },
+      "classification": "UNCHANGED",
+      "reported_thresholds": {
+        "left": {
+          "min_total_gib": null
+        },
+        "right": {
+          "min_total_gib": null
+        }
+      },
+      "applied_thresholds": {
+        "left": {
+          "min_total_gib": null
+        },
+        "right": {
+          "min_total_gib": null
+        }
+      },
+      "metrics": {
+        "total_gib": {
+          "left": 16.0,
+          "right": 16.0,
+          "absolute_delta": 0.0,
+          "relative_delta_percent": 0.0,
+          "delta_reason": null,
+          "delta_unit": "GiB"
+        },
+        "available_gib": {
+          "left": 8.0,
+          "right": 8.0,
+          "absolute_delta": 0.0,
+          "relative_delta_percent": 0.0,
+          "delta_reason": null,
+          "delta_unit": "GiB"
+        }
+      }
+    },
+    {
+      "check": "disk",
+      "source_status": {
+        "left": "PASS",
+        "right": "PASS"
+      },
+      "policy_status": {
+        "left": "PASS",
+        "right": "PASS"
+      },
+      "classification": "UNCHANGED",
+      "reported_thresholds": {
+        "left": {
+          "min_free_gib": null,
+          "min_free_percent": 0.0
+        },
+        "right": {
+          "min_free_gib": null,
+          "min_free_percent": 0.0
+        }
+      },
+      "applied_thresholds": {
+        "left": {
+          "min_free_gib": null,
+          "min_free_percent": 0.0
+        },
+        "right": {
+          "min_free_gib": null,
+          "min_free_percent": 0.0
+        }
+      },
+      "metrics": {
+        "total_gib": {
+          "left": 100.0,
+          "right": 100.0,
+          "absolute_delta": 0.0,
+          "relative_delta_percent": 0.0,
+          "delta_reason": null,
+          "delta_unit": "GiB"
+        },
+        "free_gib": {
+          "left": 40.0,
+          "right": 40.0,
+          "absolute_delta": 0.0,
+          "relative_delta_percent": 0.0,
+          "delta_reason": null,
+          "delta_unit": "GiB"
+        },
+        "free_percent": {
+          "left": 40.0,
+          "right": 40.0,
+          "absolute_delta": 0.0,
+          "relative_delta_percent": null,
+          "delta_reason": null,
+          "delta_unit": "percentage_points"
+        }
+      }
+    },
+    {
+      "check": "time_sync",
+      "source_status": {
+        "left": "PASS",
+        "right": "PASS"
+      },
+      "policy_status": {
+        "left": "PASS",
+        "right": "PASS"
+      },
+      "classification": "UNCHANGED",
+      "reported_thresholds": {
+        "left": {},
+        "right": {}
+      },
+      "applied_thresholds": {
+        "left": {},
+        "right": {}
+      },
+      "metrics": {
+        "ntp_synchronized": {
+          "left": true,
+          "right": true,
+          "changed": false
+        }
+      }
+    },
+    {
+      "check": "service",
+      "source_status": {
+        "left": "SKIP",
+        "right": "SKIP"
+      },
+      "policy_status": {
+        "left": "SKIP",
+        "right": "SKIP"
+      },
+      "classification": "UNCHANGED",
+      "reported_thresholds": {
+        "left": {},
+        "right": {}
+      },
+      "applied_thresholds": {
+        "left": {},
+        "right": {}
+      },
+      "metrics": {
+        "configured": {
+          "left": false,
+          "right": false,
+          "changed": false
+        },
+        "load_state": {
+          "left": null,
+          "right": null,
+          "changed": null
+        },
+        "active_state": {
+          "left": null,
+          "right": null,
+          "changed": null
+        }
+      }
+    }
+  ],
+  "diagnostics": []
+}
