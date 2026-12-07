@@ -1,0 +1,25 @@
+{
+  "format": "nodance-diagnostics",
+  "diagnostics_schema_version": 1,
+  "observed_at_utc": "2026-01-01T00:00:00.000000Z",
+  "duration_ms": 3,
+  "status": "INCOMPLETE",
+  "groups": [
+    {
+      "id": "network",
+      "scope": "current_network_namespace",
+      "observed_at_utc": "2026-01-01T00:00:00.000000Z",
+      "status": "INCOMPLETE",
+      "metrics": [
+        {"id": "operstate", "value": "down", "reason": null},
+        {"id": "carrier", "value": null, "reason": "EXCLUDED_BY_POLICY"},
+        {"id": "link_speed_mbps", "value": null, "reason": "UNSUPPORTED"},
+        {"id": "duplex", "value": null, "reason": "UNSUPPORTED"},
+        {"id": "rx_errors", "value": "0", "reason": null},
+        {"id": "tx_errors", "value": "9007199254740993", "reason": null},
+        {"id": "rx_dropped", "value": null, "reason": "PERMISSION_DENIED"},
+        {"id": "tx_dropped", "value": "2", "reason": null}
+      ]
+    }
+  ]
+}
