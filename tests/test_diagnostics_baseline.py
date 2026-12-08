@@ -27,7 +27,17 @@ class FrozenClock(datetime):
 
 
 def load_fixture(name):
-    return json.loads((FIXTURES / name).read_text(encoding='utf-8'))
+    return decode_json((FIXTURES / name).read_text(encoding='utf-8'))
+
+
+def decode_json(text):
+    def unique_object(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError('Duplicate JSON object key')
+        return result
+
+    return json.loads(text, object_pairs_hook=unique_object)
 
 
 def capture_report(entry, args):
@@ -41,13 +51,22 @@ def capture_report(entry, args):
 
 def run_json(entry, args):
     status, stdout = capture_report(entry, args)
-    return status, json.loads(stdout)
+    return status, decode_json(stdout)
 
 
 def typed_json(report):
     # Normalize whitespace while retaining nested JSON types and key order.
     # Comparing parsed dictionaries alone would equate true, 1, and 1.0.
     return json.dumps(report, allow_nan=False)
+
+
+class OutputDecoderTests(unittest.TestCase):
+    def test_rejects_duplicate_keys_at_multiple_depths(self):
+        for payload in ('{"status":"first","status":"second"}',
+                        '{"metrics":[{"value":0,"value":null}]}'):
+            with self.subTest(payload=payload):
+                with self.assertRaisesRegex(ValueError, 'Duplicate JSON object key'):
+                    decode_json(payload)
 
 
 class CheckerBaselineTests(unittest.TestCase):
