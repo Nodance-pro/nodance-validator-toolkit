@@ -127,6 +127,35 @@ The comparator requires JSON Schema v2. Collect new snapshots with the
 v0.2.0 checker before comparing them. An older v0.1.0 report produces
 `UNSUPPORTED_SCHEMA_VERSION` and comparator exit code `3`.
 
+## Standalone Linux diagnostics (development)
+
+`nodance_diagnostics.py` emits informational uptime, kernel release, load
+averages, swap and pressure stall information (PSI). Run it from a checkout
+with Python 3.8, 3.10 or 3.12.
+
+```sh
+python3 nodance_diagnostics.py --group linux
+python3 nodance_diagnostics.py --group linux --json
+python3 nodance_diagnostics.py --help
+```
+
+Exit 0 means the required observations are complete. Exit 2 means the report
+is incomplete or the arguments are invalid. An incomplete report is written
+to stdout. A usage error goes to stderr and leaves stdout empty. Optional
+PSI readings can be unavailable in an otherwise complete report. Load and
+PSI averages use scaled integers, as described in the
+[Diagnostics Report v1 contract](DIAGNOSTICS_CONTRACT.md).
+
+The Linux-only increment uses read-only, confined procfs access on supported
+x86-64 or AArch64 kernels. It verifies the process-visible procfs root with a
+metadata-only lookup of the kernel's `driver` directory before collecting any
+procfs metrics. A five-second scheduling deadline rejects late
+observations. The reader does not retry an interrupted metric read when Linux
+returns `EINTR`. A kernel restart or a blocked call can delay the command beyond
+the deadline.
+Block and network groups are reserved for later work. Use the existing Checker
+for Snapshot v2 output and the existing Comparator for offline comparison.
+
 ## Future roadmap proposals
 
 - Solana and Monad chain-specific adapters, validated against upstream documentation and actual nodes.
