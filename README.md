@@ -136,6 +136,8 @@ with Python 3.8, 3.10 or 3.12.
 ```sh
 python3 nodance_diagnostics.py --group linux
 python3 nodance_diagnostics.py --group linux --json
+python3 nodance_diagnostics.py --group block --device nvme0n1
+python3 nodance_diagnostics.py --group linux --group block --device nvme0n1 --json
 python3 nodance_diagnostics.py --help
 ```
 
@@ -146,15 +148,25 @@ PSI readings can be unavailable in an otherwise complete report. Load and
 PSI averages use scaled integers, as described in the
 [Diagnostics Report v1 contract](DIAGNOSTICS_CONTRACT.md).
 
-The Linux-only increment uses read-only, confined procfs access on supported
+The Linux group uses read-only, confined procfs access on supported
 x86-64 or AArch64 kernels. It verifies the process-visible procfs root with a
 metadata-only lookup of the kernel's `driver` directory before collecting any
 procfs metrics. A five-second scheduling deadline rejects late
 observations. The reader does not retry an interrupted metric read when Linux
 returns `EINTR`. A kernel restart or a blocked call can delay the command beyond
 the deadline.
-Block and network groups are reserved for later work. Use the existing Checker
-for Snapshot v2 output and the existing Comparator for offline comparison.
+
+The block group reads one visible whole device's sysfs `stat` record. Select
+a kernel device name from `/sys/block`, such as `nvme0n1`. Partitions are
+outside the block group's scope. Reports omit the selected name. Counters use decimal
+strings, sectors are 512 bytes, and in-flight I/O is an integer gauge. The
+kernel can update accounting for already-active I/O while serving the read.
+The collector submits no requests to the selected device and changes no
+device configuration. An unavailable or replaced device produces an incomplete
+block group. Both groups share the byte limits and scheduling deadline.
+
+The network group is reserved for later work. Use the existing Checker for
+Snapshot v2 output and the existing Comparator for offline comparison.
 
 ## Future roadmap proposals
 

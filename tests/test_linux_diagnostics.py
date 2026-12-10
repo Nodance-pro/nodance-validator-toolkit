@@ -250,13 +250,15 @@ class CliTests(unittest.TestCase):
     def test_running_from_checkout_does_not_create_bytecode_cache(self):
         with TemporaryDirectory() as directory:
             checkout = Path(directory)
-            for path in (cli.__file__, linux.__file__):
+            block_module = Path(cli.__file__).with_name('nodance_diagnostics_block.py')
+            for path in (cli.__file__, linux.__file__, block_module):
                 shutil.copyfile(path, checkout / Path(path).name)
             result = subprocess.run([sys.executable, '-E', str(checkout / 'nodance_diagnostics.py'),
                                      '--help'], capture_output=True, text=True, timeout=5)
             self.assertEqual((result.returncode, result.stdout, result.stderr), (0, cli.HELP, ''))
             self.assertEqual(sorted(path.name for path in checkout.iterdir()),
-                             ['nodance_diagnostics.py', 'nodance_diagnostics_linux.py'])
+                             ['nodance_diagnostics.py', 'nodance_diagnostics_block.py',
+                              'nodance_diagnostics_linux.py'])
 
 
 class ParserTests(unittest.TestCase):
