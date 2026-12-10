@@ -165,7 +165,7 @@ The collector submits no requests to the selected device and changes no
 device configuration. An unavailable or replaced device produces an incomplete
 block group. Both groups share the byte limits and scheduling deadline.
 
-The network group is reserved for later work. Use the existing Checker for
+Network Diagnostics is deferred to v0.4.0. Use the existing Checker for
 Snapshot v2 output and the existing Comparator for offline comparison.
 
 ## Future roadmap proposals

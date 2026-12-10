@@ -122,6 +122,31 @@ To check staged, unstaged and untracked files without changing the index:
 )
 ```
 
+## Standalone diagnostics acceptance (TOOLKIT-23)
+
+The two existing producer jobs run a dedicated diagnostics smoke step on
+their unmodified Ubuntu 22.04 and 24.04 runner views before systemd and tmpfs
+validation. It checks Linux-only, block-only, combined and missing-device
+reports in JSON and text, including report shape, metric types, status,
+ordering and the output limit. It selects a visible whole device, preferring
+an NVMe device when present. It performs no device setup or workload.
+
+The step logs the architecture, kernel release, numeric build identifier when
+available, Python version, number of PSI observations, NVMe availability and
+a block layout category. The harness limits output capture to 16 KiB plus one
+byte for limit detection and rejects stderr. Its command and reap timeouts
+guard the harness. Synchronous kernel I/O can still delay a child from exiting.
+Device names, paths, raw reports and command errors stay out of the log.
+The existing producer artifacts still contain only validated Checker snapshots.
+
+On a disposable native Linux machine, run the same check with
+`python3 -B tests/integration/diagnostics_acceptance.py`. A successful run
+covers that machine only. Hosted acceptance requires both hosted steps to
+pass. Missing live PSI or NVMe leaves that coverage open. Unit regressions
+cover descriptor lifecycle, source budgets, deadline and EINTR handling,
+and synthetic controller-relative NVMe layouts. Network Diagnostics is
+deferred to v0.4.0.
+
 ## v0.2.0 release candidate
 
 Release acceptance was run from a clean Linux checkout of the post-merge

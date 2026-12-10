@@ -38,6 +38,10 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Verify native diagnostics
+        timeout-minutes: 2
+        run: python3 -B tests/integration/diagnostics_acceptance.py
+
       - name: Exercise all hosted scenarios
         run: python3 -B tests/integration/linux_checks.py hosted "$SNAPSHOT_ROLE" "$RUNNER_TEMP/hosted-evidence.json"
 
