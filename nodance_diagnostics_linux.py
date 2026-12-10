@@ -59,14 +59,14 @@ class StatFS(ctypes.Structure):
     ]
 
 
-class ProcfsBinding:
+class NativeBinding:
     def __init__(self):
         # Do not guess the layout or syscall number on other Linux ABIs.
         number = OPENAT2.get(os.uname().machine)
         if number is None or ctypes.sizeof(ctypes.c_long) != 8 or ctypes.sizeof(ctypes.c_void_p) != 8:
             raise Unavailable('UNSUPPORTED')
         try:
-            libc = ctypes.CDLL(None, use_errno=True)
+            libc = self.libc = ctypes.CDLL(None, use_errno=True)
             self.fstatfs = libc.fstatfs
             self.syscall = libc.syscall
             self.read_once = libc.read
@@ -80,6 +80,30 @@ class ProcfsBinding:
         self.read_once.restype = ctypes.c_ssize_t
         self.number = number
 
+    def _openat2(self, root, name, flags):
+        how = OpenHow(flags, 0, RESOLVE_PROC)
+        descriptor = self.syscall(self.number, ctypes.c_int(root), ctypes.c_char_p(name),
+                                  ctypes.byref(how), ctypes.c_size_t(ctypes.sizeof(how)))
+        if descriptor == -1:
+            error = ctypes.get_errno()
+            # A sandbox denial and a path permission denial can share an errno.
+            if error in (errno.ENOSYS, errno.EINVAL, errno.E2BIG, errno.ELOOP,
+                         errno.EXDEV, errno.EAGAIN, errno.EOPNOTSUPP,
+                         errno.EPERM, errno.EACCES):
+                raise Unavailable('UNSUPPORTED')
+            raise OSError(error, 'Cannot open metric source')
+        return descriptor
+
+    def read(self, descriptor, size):
+        # libc exposes EINTR directly, without CPython's os.read retry loop.
+        buffer = ctypes.create_string_buffer(size)
+        count = self.read_once(descriptor, buffer, size)
+        if count == -1:
+            raise OSError(ctypes.get_errno(), 'Cannot read metric source')
+        return buffer[:count]
+
+
+class ProcfsBinding(NativeBinding):
     def verify_root(self, descriptor, budget):
         info = StatFS()
         if self.fstatfs(descriptor, ctypes.byref(info)) == -1:
@@ -114,29 +138,6 @@ class ProcfsBinding:
     def open(self, root, name):
         flags = os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK
         return self._openat2(root, name, flags)
-
-    def _openat2(self, root, name, flags):
-        how = OpenHow(flags, 0, RESOLVE_PROC)
-        descriptor = self.syscall(self.number, ctypes.c_int(root), ctypes.c_char_p(name),
-                                  ctypes.byref(how), ctypes.c_size_t(ctypes.sizeof(how)))
-        if descriptor == -1:
-            error = ctypes.get_errno()
-            # A sandbox denial and a path permission denial can share an errno.
-            if error in (errno.ENOSYS, errno.EINVAL, errno.E2BIG, errno.ELOOP,
-                         errno.EXDEV, errno.EAGAIN, errno.EOPNOTSUPP,
-                         errno.EPERM, errno.EACCES):
-                raise Unavailable('UNSUPPORTED')
-            raise OSError(error, 'Cannot open metric source')
-        return descriptor
-
-    def read(self, descriptor, size):
-        # libc exposes EINTR directly, without CPython's os.read retry loop.
-        buffer = ctypes.create_string_buffer(size)
-        count = self.read_once(descriptor, buffer, size)
-        if count == -1:
-            raise OSError(ctypes.get_errno(), 'Cannot read metric source')
-        return buffer[:count]
-
 
 def read_bounded(descriptor, budget, read):
     data = bytearray()
