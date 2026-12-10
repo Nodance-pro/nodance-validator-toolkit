@@ -1,6 +1,6 @@
 # Diagnostics Report v1 and compatibility contract
 
-Status: TOOLKIT-22A implements the standalone Linux baseline and passive block group. This document also specifies the future network group in the full v0.3.0 contract. The Checker and Comparator remain the compatibility baseline.
+Status: v0.3.0 diagnostics cover the standalone Linux and passive block groups. Network Diagnostics is deferred to v0.4.0. The Checker and Comparator remain the compatibility baseline.
 
 ## CLI and dispatch
 
@@ -13,7 +13,7 @@ python3 nodance_diagnostics.py --group linux --group block --device NAME [--json
 python3 nodance_diagnostics.py --help
 ```
 
-The full v0.3.0 design reserves these additional forms. TOOLKIT-22A rejects the network group and its selector as usage errors before collection.
+The deferred network design reserves these forms for future review. The current CLI rejects the network group and its selector as usage errors before collection.
 
 ```text
 python3 nodance_diagnostics.py --group network --interface NAME [--json]
@@ -115,9 +115,9 @@ The approved `stat` show handler observes software accounting and existing reque
 
 **Filesystem safety decision:** Exclude inode collection from v0.3.0. No user-supplied path, mount selector, inode claim, or new `statvfs` call is part of the CLI or envelope. Before reconsidering, use a separately reviewed fixed local filesystem type allowlist, examine mount topology without walking the target, reject autofs, remote and unknown layers, and specify descriptor-based mount-ID and filesystem-type validation. A lexical path check, `mountinfo` alone, and checking filesystem type after resolving a path do not prevent automount or mount-replacement races. Re-test bind mounts, symlinks, replacement and cancellation in disposable mount namespaces before approval. A future inode contract must distinguish `f_files` from usable `f_favail`, reject contradictory readings and distinguish filesystems without inode accounting from a measured lack of free inodes. The existing legacy `--disk-path` behavior is outside the companion boundary.
 
-### Passive network
+### Passive network (deferred to v0.4.0)
 
-The proposed sources are `operstate` and the four named `statistics/` files. Resolve them relative to the selected `/sys/class/net/NAME` directory after confinement. Required sources need TOOLKIT-22 review before enabling the group. Speed and duplex are conditional sources. No netlink calls, sockets or use of external commands.
+The proposed sources are `operstate` and the four named `statistics/` files. Resolve them relative to the selected `/sys/class/net/NAME` directory after confinement. TOOLKIT-22B verified the upstream `operstate` path and deferred the group because the required counters can invoke driver callbacks that access hardware registers. Any future counter collection needs source-specific approval. Speed and duplex remain conditional sources. No netlink calls, sockets or use of external commands.
 
 | Source | Metric ID | Contract | Completeness |
 | --- | --- | --- | --- |
