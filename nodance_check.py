@@ -11,7 +11,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
-VERSION = '0.2.0'
+VERSION = '0.3.0'
 SCHEMA_VERSION = 2
 GIB = 1024 ** 3
 

@@ -7,14 +7,16 @@ Open-source, local-first infrastructure diagnostics for blockchain validator ope
 
 ## Installation
 
-The v0.2.0 checker and offline comparator use the Python standard library.
-The checker runs on Linux without root access. The comparator reads saved
-reports and does not require Linux or systemd. The test matrix covers Python
-3.8, 3.10, and 3.12. Some systemd queries may be unavailable depending on the host.
+The Checker, offline Comparator, and standalone Diagnostics CLI use the
+Python standard library. The Checker and Diagnostics CLI run locally on
+Linux without root access. The Comparator reads saved reports and can run
+without Linux or systemd. Some Checker queries require an available systemd
+system bus. Python 3.8, 3.10, and 3.12 are tested. Use a supported version
+such as Python 3.12 in production. Python 3.8 has reached upstream end of life.
 
-Once the `v0.2.0` tag is available, clone it and run the scripts directly.
-For the release candidate before publication, use `--branch dev/v0.2.0`
-instead.
+Run the scripts directly from a checkout. For a published release, clone
+the corresponding version tag. This example uses the previous `v0.2.0`
+release to show how to install from a tag.
 
 ```sh
 git clone --branch v0.2.0 --single-branch https://github.com/Nodance-pro/nodance-validator-toolkit.git
@@ -23,7 +25,10 @@ python3 nodance_check.py --version
 python3 nodance_compare.py --help
 ```
 
-## v0.2.0 — Linux infrastructure checker
+The examples below use the v0.3.0 source checkout. The standalone
+Diagnostics CLI is new in v0.3.0.
+
+## Linux infrastructure checker
 
 The checker inventories logical CPUs and memory, checks free space on a
 selected filesystem, queries local time synchronization, and optionally
@@ -60,7 +65,7 @@ on stderr without a JSON report.
 
 Read-only checks. No outbound requests, telemetry, remote login, credential collection, key file access, automatic remediation or failover. No hostname, service name, or selected filesystem path is printed. Reports still reveal operational metadata; review before sharing. No secrets should be included in issue reports. This tool has not undergone an independent security audit.
 
-## v0.2.0 — offline snapshot comparison
+## Offline snapshot comparison
 
 Pass two local [JSON schema v2](JSON_SCHEMA.md) reports to the comparator.
 Use `primary-backup` for different validator roles, `before-after` for a
@@ -116,22 +121,26 @@ contract. Confirm the origin of the reports and which disk and systemd unit
 were measured. The comparison does not establish consensus health, node
 identity, signing safety or failover readiness.
 
-## Upgrading from v0.1.0
+## Upgrading from v0.2.0
 
-The checker retains its CLI arguments and exit-code rules. JSON Schema v2
-adds the top-level `schema_version` field and per-check `metrics` and
-`thresholds` objects while retaining the original fields. Consumers should
-check the schema version and allow the added fields.
+Checker arguments, thresholds and exit codes are unchanged. Existing
+Snapshot Schema v2 files remain compatible with the Comparator, which still
+emits Comparison Schema v1. The Checker reports `0.3.0` in `--version` and
+the JSON `version` field. Standalone Diagnostics Report v1 has its own schema
+and is outside the Comparator's input contract.
 
-The comparator requires JSON Schema v2. Collect new snapshots with the
-v0.2.0 checker before comparing them. An older v0.1.0 report produces
+The Comparator requires Snapshot Schema v2. Recollect older v0.1.0 reports
+with the current Checker before comparing them. A v0.1.0 report produces
 `UNSUPPORTED_SCHEMA_VERSION` and comparator exit code `3`.
 
-## Standalone Linux diagnostics (development)
+## Standalone diagnostics
 
-`nodance_diagnostics.py` emits informational uptime, kernel release, load
-averages, swap and pressure stall information (PSI). Run it from a checkout
-with Python 3.8, 3.10 or 3.12.
+The Linux group defines 31 observations covering uptime, kernel release,
+load averages, swap and Linux pressure stall information (PSI). The block
+group defines 11 observations for one visible whole device. Select either
+group or both. Text is the default output and `--json` emits a
+[Diagnostics Report v1](DIAGNOSTICS_CONTRACT.md). Replace `nvme0n1` in the
+examples with the kernel name of a visible whole device from `/sys/block`.
 
 ```sh
 python3 nodance_diagnostics.py --group linux
@@ -141,32 +150,40 @@ python3 nodance_diagnostics.py --group linux --group block --device nvme0n1 --js
 python3 nodance_diagnostics.py --help
 ```
 
-Exit 0 means the required observations are complete. Exit 2 means the report
-is incomplete or the arguments are invalid. An incomplete report is written
-to stdout. A usage error goes to stderr and leaves stdout empty. Optional
-PSI readings can be unavailable in an otherwise complete report. Load and
-PSI averages use scaled integers, as described in the
-[Diagnostics Report v1 contract](DIAGNOSTICS_CONTRACT.md).
+Exit `0` means all required observations for the selected groups are
+complete. Optional readings can be unavailable in a complete report.
+Exit `2` means an incomplete report on stdout or invalid usage reported on
+stderr with empty stdout. Exit `1` indicates an internal or output error.
+Load and PSI averages use scaled integers.
 
-The Linux group uses read-only, confined procfs access on supported
-x86-64 or AArch64 kernels. It verifies the process-visible procfs root with a
-metadata-only lookup of the kernel's `driver` directory before collecting any
-procfs metrics. A five-second scheduling deadline rejects late
-observations. The reader does not retry an interrupted metric read when Linux
-returns `EINTR`. A kernel restart or a blocked call can delay the command beyond
-the deadline.
+The native readers use confined descriptors and require compatible kernel
+support for `openat2`. The Linux group verifies the process-visible procfs
+root, including a metadata-only lookup of the kernel's `driver` directory,
+before reading metrics. The groups share up to 64 KiB per source, 256 KiB
+of source bytes in total, a 16 KiB output limit and a five-second scheduling
+and result-acceptance deadline. The reader does not retry when Linux returns
+`EINTR`. Synchronous kernel operations can delay exit beyond the deadline.
 
 The block group reads one visible whole device's sysfs `stat` record. Select
 a kernel device name from `/sys/block`, such as `nvme0n1`. Partitions are
-outside the block group's scope. Reports omit the selected name. Counters use decimal
-strings, sectors are 512 bytes, and in-flight I/O is an integer gauge. The
-kernel can update accounting for already-active I/O while serving the read.
-The collector submits no requests to the selected device and changes no
-device configuration. An unavailable or replaced device produces an incomplete
-block group. Both groups share the byte limits and scheduling deadline.
+outside the block group's scope. Reports omit the selected name. Counters
+use decimal strings, sectors are 512 bytes, and in-flight I/O is an integer
+gauge. Serving the read can update kernel accounting for already-active I/O.
+The collector submits no device I/O and changes no device configuration.
+An unavailable device or a detected replacement produces an incomplete block
+group. A kernel name alone cannot establish physical device continuity.
 
-Network Diagnostics is deferred to v0.4.0. Use the existing Checker for
-Snapshot v2 output and the existing Comparator for offline comparison.
+Native acceptance covers the tested x86-64 runner and disposable Linux
+environments in [Testing and validation](TESTING.md). AArch64 and the
+controller-relative NVMe layout have no native acceptance evidence.
+Diagnostics reports can reveal the kernel release, uptime, system load and
+device activity. Store reports locally with restricted access. Review and
+redact a separate copy before sharing. The CLI has no automatic upload.
+
+Network Diagnostics is deferred to v0.4.0. The v0.3.0 toolkit provides local,
+chain-agnostic infrastructure observations. It has no SMART or NVMe health
+commands, active probes, SSH or remote execution, background agents, or
+automatic remediation.
 
 ## Future roadmap proposals
 
