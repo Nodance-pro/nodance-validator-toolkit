@@ -19,7 +19,7 @@ The evidence file stays on the runner.
 
 | Scenario | Evidence |
 | --- | --- |
-| Systemd and D-Bus | Hosted queries the system manager over D-Bus and observes `systemctl show` for loaded active, loaded inactive and not-found units. Ubuntu's systemd 249 and 255 distinguish a property reply with `not-found/inactive` from a transport error. Both image builds still need hosted verification. |
+| Systemd and D-Bus | Hosted queries the system manager over D-Bus and observes `systemctl show` for loaded active, loaded inactive and not-found units. Ubuntu's systemd 249 and 255 distinguish a property reply with `not-found/inactive` from a transport error. Both image builds passed Linux integration after PR #10 merged. |
 | Unavailable systemd and NTP | The Codex Cloud `unavailable` profile exercises a genuinely unavailable system bus. The hosted profile separately simulates transport failure by setting a private, unreachable D-Bus address for unprivileged child commands. Portable mode simulates missing commands. |
 | NTP yes, no and unknown | Hosted brackets Checker with real `timedatectl` queries and reports the observed state. Controlled regressions exercise all three responses. No test adjusts the clock or NTP configuration. |
 | CPU, RAM and Disk | Cross-check against the CPU count from `sysconf`, RAM from `/proc/meminfo` and filesystem data from `statvfs`. Available RAM must fall between readings taken around Checker, with an additional 16 MiB margin for transient allocations and page reclaim. |
@@ -146,6 +146,47 @@ pass. Missing live PSI or NVMe leaves that coverage open. Unit regressions
 cover descriptor lifecycle, source budgets, deadline and EINTR handling,
 and synthetic controller-relative NVMe layouts. Network Diagnostics is
 deferred to v0.4.0.
+
+## v0.3.0 release candidate
+
+The dedicated diagnostics steps passed on both x86-64 Ubuntu images in the
+delivery and post-merge runs. The delivery rows come from owner-observed
+summaries. The post-merge rows come from the downloaded workflow logs.
+
+| Run | Runner | Kernel and build | Python | Live PSI | Native NVMe | Selected layout |
+| --- | --- | --- | --- | ---: | --- | --- |
+| [Delivery](https://github.com/Nodance-pro/nodance-validator-toolkit/actions/runs/48595042668) | Ubuntu 22.04 | `6.8.0-1073-azure` `#82~22.04.1-Ubuntu` | 3.10.12 | 20/20 | Exercised | Direct parent |
+| Delivery | Ubuntu 24.04 | `7.0.0-1020-azure` `#21~24.04.2-Ubuntu` | 3.12.3 | 20/20 | Unavailable | Block parent |
+| [Post-merge](https://github.com/Nodance-pro/nodance-validator-toolkit/actions/runs/48652305277) | Ubuntu 22.04 | `6.8.0-1073-azure` `#82~22.04.1-Ubuntu` | 3.10.12 | 20/20 | Unavailable | Block parent |
+| Post-merge | Ubuntu 24.04 | `7.0.0-1018-aws` `#19~24.04.1-Ubuntu` | 3.12.3 | 20/20 | Exercised | Direct parent |
+
+The post-merge run at `518a4b0510e39760cac326a5434e2eb71c2e07ff` compared
+snapshots from the two independent runners with `NO_WARNINGS` and exit `0`.
+Independent verification matched the original ZIPs for artifacts `16457418110`
+and `16457739616` to their GitHub SHA-256 digests. Offline replay with the
+Comparator from that commit and reference time `2026-12-10T21:32:00Z`
+reproduced `NO_WARNINGS`, exit `0`, and empty diagnostics under Comparison
+Schema v1. The owner reported no matches in a targeted credential-pattern
+audit of the hosted logs. That result covers the patterns checked.
+
+The exact Ubuntu 24.04 Azure source package was reviewed. The Ubuntu 22.04
+Azure and Ubuntu 24.04 AWS builds were native-tested and their package
+versions identified. The release accepts the lack of exact historical source
+review for those two builds. Native Linux AArch64 and controller-relative
+NVMe validation remain deferred. Controller-relative NVMe has fixture
+coverage. The direct-parent category alone leaves that layout's native
+coverage unverified.
+
+The release retains the pinned `actions/upload-artifact` v6.0.0 with an
+accepted residual CI risk from `fast-xml-parser` 5.3.3. Review found no
+snapshot input path to the XML parser. Azure service-response XML parsing
+remains exposed to the affected dependency. Reassess at the next maintenance
+cycle and before the next feature release, or sooner if a relevant advisory
+or compatible fixed action becomes available.
+
+The release matrix preserves tested execution on Python 3.8, 3.10 and
+3.12. Python 3.8 no longer receives upstream security fixes. Passing
+automated checks do not replace independent human security review.
 
 ## v0.2.0 release candidate
 

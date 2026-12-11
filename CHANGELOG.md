@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- Add a standalone Diagnostics CLI with text output and Diagnostics Report v1 JSON.
+- Collect 31 Linux observations for uptime, kernel release, load, swap and PSI, and 11 block I/O observations for a selected whole device. Run either group or both under shared resource limits.
+- Use confined native descriptors and report incomplete results when required observations are unavailable.
+- Add dedicated diagnostics acceptance to the two hosted Linux capture jobs. Existing CI artifacts remain Checker snapshots.
+- Preserve Checker thresholds, exit codes, Snapshot Schema v2 and Comparison Schema v1. Existing v0.2.0 snapshots remain compatible.
+- Defer Network Diagnostics to the v0.4.0 development cycle.
+
 ## 0.2.0
 
 - Add offline primary/backup, before/after and historical comparison of JSON schema v2 reports.
